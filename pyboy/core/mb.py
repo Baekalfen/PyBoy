@@ -1021,6 +1021,19 @@ class Motherboard:
                     if lcd_interrupt := self.lcd.write_lcdc(value):
                         self.cpu.set_interruptflag(lcd_interrupt)
                 elif i == 0xFF41:
+                    if not self.lcd._is_cgb_hardware() and self.lcd._LCDC.lcd_enable:
+                        # DMG STAT write quirk: for one cycle the write acts as if all interrupt sources were
+                        # enabled, so it raises a STAT interrupt during HBlank, VBlank or LY=LYC (games such as
+                        # Road Rash and Zerd no Densetsu rely on it). The HBlank source is not active on the line
+                        # the LCD was just enabled on, nor in the last 4 dots of a line, where LY has already
+                        # advanced. [gbmicrotest/stat_write_glitch_*, Pan Docs "Spurious STAT interrupts"]
+                        quirk_sources = 0b0101_0000  # LY=LYC and VBlank
+                        if (self.lcd.clock % 456) < 452 and not (
+                            self.lcd.first_frame and self.lcd.LY == 0 and self.lcd._STAT._mode == 0
+                        ):
+                            quirk_sources |= 0b0000_1000  # HBlank
+                        if lcd_interrupt := self.lcd._STAT.set(quirk_sources):
+                            self.cpu.set_interruptflag(lcd_interrupt)
                     if lcd_interrupt := self.lcd._STAT.set(value):
                         self.cpu.set_interruptflag(lcd_interrupt)
                 elif i == 0xFF42:
