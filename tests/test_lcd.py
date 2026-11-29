@@ -538,3 +538,22 @@ class TestRenderer:
                 for offset in range(4):
                     assert (colorcode_low >> (3 - offset) * 8) & 0xFF == legacy_color_code(byte1, byte2, offset)
                     assert (colorcode_high >> (3 - offset) * 8) & 0xFF == legacy_color_code(byte1, byte2, offset + 4)
+
+
+@pytest.mark.parametrize("cgb, expect_stat_irq", [(False, True), (True, False)])
+def test_dmg_stat_write_quirk(default_rom, cgb, expect_stat_irq):
+    # On DMG hardware, writing STAT raises a STAT interrupt during HBlank, VBlank or LY=LYC, even when the
+    # written value enables no interrupt source. CGB hardware doesn't do this.
+    # [gbmicrotest/stat_write_glitch_*, Pan Docs "Spurious STAT interrupts"]
+    pyboy = PyBoy(default_rom, window="null", cgb=cgb)
+    try:
+        pyboy.tick(10, False, False)
+        assert pyboy.memory[0xFF40] & 0x80  # LCD on
+        pyboy.memory[0xFF41] = 0  # No STAT interrupt sources enabled
+        pyboy.memory[0xFF45] = pyboy.memory[0xFF44]  # LYC = LY sets the coincidence flag
+        assert pyboy.memory[0xFF41] & 0b100
+        pyboy.memory[0xFF0F] = 0
+        pyboy.memory[0xFF41] = 0
+        assert bool(pyboy.memory[0xFF0F] & INTR_LCDC) == expect_stat_irq
+    finally:
+        pyboy.stop(save=False)
