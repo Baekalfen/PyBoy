@@ -91,6 +91,125 @@ with PyBoy('game_rom.gb') as pyboy:
 ``` -->
 
 
+## Building from Source and Running Tests
+
+### Prerequisites
+
+- Python 3 (use a current 64-bit Python release).
+- Git.
+- A C/C++ compiler suitable for building Python Cython extensions.
+- RGBDS, which PyBoy uses to build its custom boot ROM and example/test ROMs.
+- A `make`-compatible environment for the ROM-building steps.
+
+The exact compiler and build-tool setup depends on the operating system.
+
+#### Ubuntu / Debian / WSL
+
+Install Python virtual-environment support, Git, the compiler toolchain, and Make:
+
+```bash
+sudo apt update
+sudo apt install -y python3 python3-venv git build-essential
+```
+
+Install RGBDS. The following builds it from its official source repository:
+
+```bash
+sudo apt install -y byacc flex pkg-config libpng-dev
+
+git clone https://github.com/gbdev/rgbds.git
+cd rgbds
+make
+sudo make install
+cd ..
+```
+
+#### macOS
+
+Install Python 3, Git, and Apple's Xcode Command Line Tools. RGBDS can be installed with Homebrew:
+
+```bash
+xcode-select --install
+brew install rgbds
+```
+
+A `make` utility is available with the Xcode Command Line Tools.
+
+#### Windows
+
+Install the current 64-bit Python 3 release and Git. Install [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) and select the **Desktop development with C++** workload. This provides the Microsoft C/C++ compiler required to build PyBoy's Cython extensions on Windows.
+
+Building the custom ROMs also requires RGBDS and a `make`-compatible environment. Download the Windows RGBDS executables from the [RGBDS releases page](https://github.com/gbdev/rgbds/releases), extract them, and add the directory containing `rgbasm.exe`, `rgblink.exe`, `rgbfix.exe`, and `rgbgfx.exe` to your `PATH`. Install a `make`-compatible environment and ensure `make` is available in the terminal used for the build.
+
+For Windows source builds, PyBoy's platform guide uses `python setup.py build_ext --inplace` to compile the Cython extension. See the [PyBoy Windows installation guide](https://docs.pyboy.dk/wiki/development/install-windows) for the current platform-specific procedure.
+
+### Clone the repository
+
+```bash
+git clone https://github.com/rosamads/PyBoy
+cd PyBoy
+```
+
+### Create a Python virtual environment
+
+On Linux and macOS:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+On Windows PowerShell:
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+### Install development and test dependencies
+
+Run this command from the repository root with the virtual environment activated:
+
+```bash
+python -m pip install --upgrade pip
+python -m pip install requirements.txt
+python -m pip install -r requirements_tests.txt
+```
+
+### Build PyBoy
+
+On Linux and macOS, build the Cython extensions and custom ROM artifacts from the repository root:
+
+```bash
+make build
+```
+
+On Windows, compile the Cython extension in place:
+
+```powershell
+python setup.py build_ext --inplace
+```
+
+### Run the test suite
+
+Run the commands from the repository root after building PyBoy and installing the test dependencies.
+
+**1. API and documentation tests**
+
+```bash
+python -m pytest pyboy/ docs/ -n auto --dist=loadscope -v
+```
+
+This runs the Python API tests and executable documentation examples. The `--dist=loadscope` option keeps tests from the same source file together when using parallel workers.
+
+**2. Compiled emulator core tests**
+
+```bash
+python -m pytest tests/ -n auto -v
+```
+
+These tests exercise the compiled Cython implementation. Build PyBoy before running them.
+
 The API
 =======
 
