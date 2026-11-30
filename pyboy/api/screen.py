@@ -36,7 +36,9 @@ class Screen:
         self._gpu_async_enabled = False
         self._gpu_render_generation = 0
 
-        self.raw_buffer = self.mb.lcd.renderer._screenbuffer
+        renderer = self.mb.lcd.renderer
+
+        self.raw_buffer = renderer._screenbuffer
         """
         Provides a raw, unfiltered `bytes` object with the data from the screen. Check
         `Screen.raw_buffer_format` to see which dataformat is used. **The returned type and dataformat are
@@ -60,7 +62,7 @@ class Screen:
         memoryview:
             92160 bytes memoryview of screen data.
         """
-        self.raw_buffer_dims = self.mb.lcd.renderer.buffer_dims
+        self.raw_buffer_dims = renderer.buffer_dims
         """
         Returns the dimensions of the raw screen buffer. The screen buffer is row-major.
 
@@ -76,7 +78,7 @@ class Screen:
         tuple:
             A two-tuple of the buffer dimensions. E.g. (144, 160).
         """
-        self.raw_buffer_format = self.mb.lcd.renderer.color_format
+        self.raw_buffer_format = renderer.color_format
         """
         Returns the color format of the raw screen buffer. **This format is subject to change.**
 
@@ -130,7 +132,7 @@ class Screen:
             self._set_image()
 
         self.ndarray = np.frombuffer(
-            self.mb.lcd.renderer._screenbuffer_raw,
+            renderer._screenbuffer_raw,
             dtype=np.uint8,
         ).reshape(ROWS, COLS, 4)
         """
@@ -169,10 +171,11 @@ class Screen:
         """
 
     def _set_image(self):
+        renderer = self.mb.lcd.renderer
         self.image = Image.frombuffer(
-            self.mb.lcd.renderer.color_format,
-            self.mb.lcd.renderer.buffer_dims[::-1],
-            self.mb.lcd.renderer._screenbuffer_raw,
+            renderer.color_format,
+            renderer.buffer_dims[::-1],
+            renderer._screenbuffer_raw,
         )
 
     @property
