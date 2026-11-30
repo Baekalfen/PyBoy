@@ -149,6 +149,7 @@ For Windows source builds, PyBoy's platform guide uses `python setup.py build_ex
 git clone https://github.com/rosamads/PyBoy
 cd PyBoy
 ```
+Ensure the cloned directory contains no spaces.
 
 ### Create a Python virtual environment
 
