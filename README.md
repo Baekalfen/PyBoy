@@ -173,7 +173,7 @@ Run this command from the repository root with the virtual environment activated
 
 ```bash
 python -m pip install --upgrade pip
-python -m pip install requirements.txt
+python -m pip install -r requirements.txt
 python -m pip install -r requirements_tests.txt
 ```
 
