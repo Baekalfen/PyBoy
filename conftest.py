@@ -297,6 +297,18 @@ def samesuite_dir():
     return str(path) + "/"
 
 
+# https://github.com/aappleby/GBMicrotest (MIT), from the c-sp/gameboy-test-roms release
+@pytest.fixture(scope="session")
+def gbmicrotest_dir():
+    path = extra_test_rom_dir / Path("gameboy-test-roms")
+    download_zip(
+        path,
+        "https://raw.githubusercontent.com/aappleby/GBMicrotest/main/LICENSE",
+        "https://github.com/c-sp/gameboy-test-roms/releases/download/v7.0/game-boy-test-roms-v7.0.zip",
+    )
+    return str(path / Path("gbmicrotest")) + "/"
+
+
 @pytest.fixture(scope="session")
 def mooneye_dir():
     path = extra_test_rom_dir / Path("mooneye")
