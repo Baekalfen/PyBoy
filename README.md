@@ -17,7 +17,7 @@ Generate GIF with the layout and captions
     <tr>
       <td colspan=2 align="center"><a href=https://github.com/PWhiddy/PokemonRedExperiments>Train RL agents to play Pokemon Red</a>
       </td>
-      <td align="center"><a href=https://docs.pyboy.dk/plugins/index.html#rewind-time>Rewind any game</a><br>
+      <td align="center"><a href=https://www.pouet.net/prod.php?which=65997>Is That a Demo in Your Pocket?</a><br>
       </td>
     </tr>
     <tr>
@@ -32,7 +32,7 @@ Generate GIF with the layout and captions
         </div>
       </td>
       <td align="center">
-        <img src="https://raw.githubusercontent.com/Baekalfen/PyBoy/master/extras/README/5.gif" width="250">
+        <img src="extras/README/pocket.gif" width="250">
       </td>
     </tr>
     <tr>
