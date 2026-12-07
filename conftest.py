@@ -89,8 +89,8 @@ def url_download_dir(url, path):
 
 
 def download_file(path, license_url, file_url):
-    # Downloads file_url into path, if it does not already exist. The license
-    # is printed on the first download only.
+    # Downloads file_url into path, if it does not already exist. Its license
+    # or notice is printed on the first download only.
     with FileLock(path.with_suffix(".lock")):
         if not os.path.isfile(path):
             if license_url is not None:
@@ -106,7 +106,8 @@ def download_zip(path, license_url, zip_url):
     # The license is printed on the first download only.
     with FileLock(path.with_suffix(".lock")):
         if not os.path.isdir(path):
-            print(url_open(license_url))
+            if license_url is not None:
+                print(url_open(license_url))
             data = io.BytesIO(url_open(zip_url))
             with ZipFile(data) as _zip:
                 _zip.extractall(path)
@@ -482,6 +483,82 @@ def cpp_dir():
 def daid_dir():
     path = extra_test_rom_dir / Path("daid")
     download_zip(path, "https://pyboy.dk/mirror/LICENSE.daid-testroms.txt", "https://pyboy.dk/mirror/daid-testroms.zip")
+    return str(path) + "/"
+
+
+@pytest.fixture(scope="session")
+def age_test_roms_dir():
+    path = extra_test_rom_dir / Path("age-test-roms")
+    download_zip(
+        path,
+        "https://pyboy.dk/mirror/LICENSE.age-test-roms.txt",
+        "https://pyboy.dk/mirror/age-test-roms-v7.0.zip",
+    )
+    return str(path) + "/"
+
+
+@pytest.fixture(scope="session")
+def gambatte_dir():
+    path = extra_test_rom_dir / Path("gambatte")
+    download_zip(
+        path,
+        "https://pyboy.dk/mirror/LICENSE.gambatte.txt",
+        "https://pyboy.dk/mirror/gambatte-v7.0.zip",
+    )
+    return str(path) + "/"
+
+
+@pytest.fixture(scope="session")
+def gbmicrotest_dir():
+    path = extra_test_rom_dir / Path("gbmicrotest")
+    download_zip(
+        path,
+        "https://pyboy.dk/mirror/LICENSE.gbmicrotest.txt",
+        "https://pyboy.dk/mirror/gbmicrotest-v7.0.zip",
+    )
+    return str(path) + "/"
+
+
+@pytest.fixture(scope="session")
+def mbc3_tester_dir():
+    path = extra_test_rom_dir / Path("mbc3-tester")
+    download_file(
+        path / "mbctest.gb",
+        "https://pyboy.dk/mirror/NOTICE.mbctest.txt",
+        "https://pyboy.dk/mirror/mbctest.gb",
+    )
+    download_file(
+        path / "mbc3-tester-dmg.png",
+        "https://pyboy.dk/mirror/LICENSE.game-boy-test-roms.txt",
+        "https://pyboy.dk/mirror/mbc3-tester-dmg.png",
+    )
+    download_file(
+        path / "mbc3-tester-cgb.png",
+        None,
+        "https://pyboy.dk/mirror/mbc3-tester-cgb.png",
+    )
+    return str(path) + "/"
+
+
+@pytest.fixture(scope="session")
+def little_things_dir():
+    path = extra_test_rom_dir / Path("little-things-gb")
+    download_zip(
+        path,
+        "https://pyboy.dk/mirror/LICENSE.little-things-gb.txt",
+        "https://pyboy.dk/mirror/little-things-gb-v7.0.zip",
+    )
+    return str(path) + "/"
+
+
+@pytest.fixture(scope="session")
+def scribbltests_dir():
+    path = extra_test_rom_dir / Path("scribbltests")
+    download_zip(
+        path,
+        "https://pyboy.dk/mirror/LICENSE.scribbltests.txt",
+        "https://pyboy.dk/mirror/scribbltests-v7.0.zip",
+    )
     return str(path) + "/"
 
 
