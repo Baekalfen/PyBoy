@@ -557,3 +557,43 @@ def test_dmg_stat_write_quirk(default_rom, cgb, expect_stat_irq):
         assert bool(pyboy.memory[0xFF0F] & INTR_LCDC) == expect_stat_irq
     finally:
         pyboy.stop(save=False)
+
+
+@pytest.mark.parametrize("old_stat, new_stat", [(0x20, 0x20), (0x20, 0x78), (0x78, 0x20), (0x78, 0x78)])
+def test_dmg_stat_write_quirk_keeps_mode2_source(tmp_path, old_stat, new_stat):
+    # The DMG STAT write quirk only adds interrupt sources for a moment. It must not drop a mode 2 source that is
+    # already enabled, or the STAT line falls and rises again and raises an interrupt real hardware never raises.
+    # [gambatte/miscmstatirq/m2statwirq_trigger_*]
+    # fmt: off
+    code = bytes(
+        [
+            0xF3,  # DI
+            0x3E, 0x02, 0xE0, 0xFF,  # IE = STAT
+            0x3E, 0xFF, 0xE0, 0x45,  # LYC = 255, so LY never matches
+            0x3E, 0x20, 0xE0, 0x41,  # STAT = mode 2 source only, so HALT wakes up at the start of mode 2
+            0x06, old_stat, 0x0E, new_stat,  # B = old_stat, C = new_stat
+            0xAF, 0xE0, 0x0F,  # IF = 0
+            0x76, 0x00,  # HALT: IME is off, so it just wakes up
+            0xE0, 0x0F,  # IF = 0
+            0x78, 0xE0, 0x41,  # STAT = old_stat, in mode 2
+            0x79, 0xE0, 0x41,  # STAT = new_stat, in mode 2
+            0xF0, 0x41, 0xE0, 0x81,  # [FF81] = STAT
+            0xF0, 0x0F, 0xE0, 0x80,  # [FF80] = IF
+            0x18, 0xFE,  # JR to itself
+        ]
+    )
+    # fmt: on
+    rom = bytearray(0x8000)
+    rom[0x100:0x104] = bytes([0x00, 0xC3, 0x50, 0x01])  # NOP; JP 0x150
+    rom[0x150 : 0x150 + len(code)] = code
+    rom[0x14D] = -sum(rom[0x134:0x14D]) - 25 & 0xFF  # Header checksum
+    rom_path = tmp_path / "stat_mode2.gb"
+    rom_path.write_bytes(rom)
+
+    pyboy = PyBoy(str(rom_path), window="null", cgb=False)
+    try:
+        pyboy.tick(400, False, False)
+        assert pyboy.memory[0xFF81] & 0b11 == 2  # Still in mode 2 after the write
+        assert not pyboy.memory[0xFF80] & INTR_LCDC
+    finally:
+        pyboy.stop(save=False)

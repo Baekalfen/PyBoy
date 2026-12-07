@@ -1027,7 +1027,9 @@ class Motherboard:
                         # Road Rash and Zerd no Densetsu rely on it). The HBlank source is not active on the line
                         # the LCD was just enabled on, nor in the last 4 dots of a line, where LY has already
                         # advanced. [gbmicrotest/stat_write_glitch_*, Pan Docs "Spurious STAT interrupts"]
-                        quirk_sources = 0b0101_0000  # LY=LYC and VBlank
+                        # The quirk only adds sources: ones already enabled stay on, or the STAT line would drop
+                        # and rise again and raise an interrupt the hardware doesn't. [gambatte/m2statwirq_trigger_*]
+                        quirk_sources = 0b0101_0000 | self.lcd._STAT.value  # LY=LYC, VBlank and the enabled ones
                         if (self.lcd.clock % 456) < 452 and not (
                             self.lcd.first_frame and self.lcd.LY == 0 and self.lcd._STAT._mode == 0
                         ):
