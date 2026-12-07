@@ -1,12 +1,5 @@
 import numpy as np
-import pytest
 from PIL import Image, ImageChops
-
-
-def _xfail_failed_cases(suite, failures):
-    if failures:
-        examples = "\n".join(failures[:10])
-        pytest.xfail(f"{suite}: {len(failures)} failing cases\n{examples}")
 
 
 def _boot_to_cartridge(pyboy):

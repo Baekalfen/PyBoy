@@ -1,3 +1,5 @@
+import io
+import json
 import re
 from pathlib import Path
 
@@ -11,6 +13,10 @@ from pyboy.utils import cython_compiled
 
 from .rom_test_utils import _boot_to_cartridge, assert_image_matches
 
+
+OVERWRITE_RESULTS = False
+GAMBATTE_RESULTS = "tests/test_results/gambatte.json"
+saved_state = {}
 
 GAMBATTE_FONT_ROWS = {
     "0": ("........", ".#######", ".#.....#", ".#.....#", ".#.....#", ".#.....#", ".#.....#", ".#######"),
@@ -145,8 +151,31 @@ def test_gambatte_test_rom(gambatte_case, gambatte_dir):
     pyboy = PyBoy(str(rom), window="null", cgb=cgb, sound_emulated=audio_test)
     pyboy.set_emulation_speed(0)
     mode = "CGB" if cgb else "DMG"
+    failure = None
     try:
-        _boot_to_cartridge(pyboy)
+        cartridge_page = pyboy.memory[0, 0:0x100]
+        with rom.open("rb") as rom_file:
+            rom_file.seek(0x147)
+            cartridge_header = rom_file.read(3)
+        assert len(cartridge_header) == 3, f"ROM header is truncated: {rom}"
+        if cartridge_header[0] == 0x00 and cartridge_header[2] == 0x00:
+            state_key = (cgb, audio_test)
+            if state_key not in saved_state:
+                pyboy.tick(59, True, False)
+                saved_state[state_key] = io.BytesIO()
+                pyboy.save_state(saved_state[state_key])
+            else:
+                saved_state[state_key].seek(0)
+                pyboy.load_state(saved_state[state_key])
+            pyboy.tick(1, False, False)
+            for _ in range(180):
+                if pyboy.memory[0:0x100] == cartridge_page:
+                    break
+                pyboy.tick(1, False, False)
+            else:
+                raise AssertionError("Built-in boot ROM did not hand off to the cartridge")
+        else:
+            _boot_to_cartridge(pyboy)
         pyboy.tick(15, True, audio_test)
         for kind, expected in mode_checks:
             if kind == "audio":
@@ -160,6 +189,26 @@ def test_gambatte_test_rom(gambatte_case, gambatte_dir):
             else:
                 _assert_gambatte_image_matches(pyboy.screen.image, expected, cgb)
     except AssertionError as error:
-        pytest.xfail(f"{rom_name} [{mode}]: {error}")
+        failure = error
     finally:
         pyboy.stop(save=False)
+    case = f"{rom_name} [{mode}]"
+    json_path = Path(GAMBATTE_RESULTS)
+    result = "passed" if failure is None else "failed"
+    if OVERWRITE_RESULTS:
+        if json_path.exists():
+            with open(json_path, "r") as f:
+                results = json.load(f)
+        else:
+            results = {}
+        results[case] = result
+        with open(json_path, "w") as f:
+            json.dump(results, f, indent=2)
+    else:
+        assert json_path.exists(), f"Test results don't exist: {json_path}"
+        with open(json_path, "r") as f:
+            results = json.load(f)
+        assert case in results, f"No stored result for {case}"
+        assert result == results[case], f"Result changed for {case}: {results[case]} -> {result}"
+    if failure is not None:
+        pytest.xfail(f"{rom_name} [{mode}]: {failure}")

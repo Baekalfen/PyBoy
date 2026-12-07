@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import pytest
@@ -6,6 +7,9 @@ from pyboy import PyBoy
 
 from .rom_test_utils import _boot_to_cartridge, assert_image_matches, tilemap_text
 
+
+OVERWRITE_RESULTS = False
+SCRIBBLTESTS_RESULTS = "tests/test_results/scribbltests.json"
 
 SCRIBBLTEST_REFERENCE_CASES = (
     ("lycscx/lycscx.gb", False, "lycscx/lycscx-cgb-dmg.png"),
@@ -32,6 +36,7 @@ def test_scribbltests_reference_rom(rom_name, cgb, reference_name, scribbltests_
     pyboy = PyBoy(str(rom), window="null", cgb=cgb, sound_emulated=False)
     pyboy.set_emulation_speed(0)
     mode = "CGB" if cgb else "DMG"
+    failure = None
     try:
         _boot_to_cartridge(pyboy)
         # PyBoy reaches this ROM's final result screen after about 800 frames.
@@ -42,9 +47,29 @@ def test_scribbltests_reference_rom(rom_name, cgb, reference_name, scribbltests_
         if "test ok" not in text:
             assert_image_matches(pyboy.screen.image, root / reference_name, cgb, cgb_compatibility=cgb)
     except AssertionError as error:
-        pytest.xfail(f"{rom_name} [{mode}]: {error}")
+        failure = error
     finally:
         pyboy.stop(save=False)
+    case = f"{rom_name} [{mode}]"
+    result = "passed" if failure is None else "failed"
+    json_path = Path(SCRIBBLTESTS_RESULTS)
+    if OVERWRITE_RESULTS:
+        if json_path.exists():
+            with open(json_path, "r") as f:
+                results = json.load(f)
+        else:
+            results = {}
+        results[case] = result
+        with open(json_path, "w") as f:
+            json.dump(results, f, indent=2)
+    else:
+        assert json_path.exists(), f"Test results don't exist: {json_path}"
+        with open(json_path, "r") as f:
+            results = json.load(f)
+        assert case in results, f"No stored result for {case}"
+        assert result == results[case], f"Result changed for {case}: {results[case]} -> {result}"
+    if failure is not None:
+        pytest.xfail(f"{rom_name} [{mode}]: {failure}")
 
 
 def test_scribbltests_statcount(scribbltests_dir):
@@ -52,6 +77,7 @@ def test_scribbltests_statcount(scribbltests_dir):
     assert rom.is_file(), f"STATcount ROM not found: {rom}"
     pyboy = PyBoy(str(rom), window="null", cgb=False, sound_emulated=False)
     pyboy.set_emulation_speed(0)
+    failure = None
     try:
         _boot_to_cartridge(pyboy)
         pyboy.tick(10, True, False)
@@ -59,8 +85,30 @@ def test_scribbltests_statcount(scribbltests_dir):
         pyboy.tick(15, True, False)
         text = tilemap_text(pyboy).lower()
         assert "ok" in text, f"STATcount did not report OK: {text!r}"
+    except AssertionError as error:
+        failure = error
     finally:
         pyboy.stop(save=False)
+    case = "statcount/statcount.gb [DMG]"
+    result = "passed" if failure is None else "failed"
+    json_path = Path(SCRIBBLTESTS_RESULTS)
+    if OVERWRITE_RESULTS:
+        if json_path.exists():
+            with open(json_path, "r") as f:
+                results = json.load(f)
+        else:
+            results = {}
+        results[case] = result
+        with open(json_path, "w") as f:
+            json.dump(results, f, indent=2)
+    else:
+        assert json_path.exists(), f"Test results don't exist: {json_path}"
+        with open(json_path, "r") as f:
+            results = json.load(f)
+        assert case in results, f"No stored result for {case}"
+        assert result == results[case], f"Result changed for {case}: {results[case]} -> {result}"
+    if failure is not None:
+        pytest.xfail(failure)
 
 
 def test_scribbltests_winpos(scribbltests_dir):
@@ -68,6 +116,7 @@ def test_scribbltests_winpos(scribbltests_dir):
     assert rom.is_file(), f"WinPos ROM not found: {rom}"
     pyboy = PyBoy(str(rom), window="null", cgb=False, sound_emulated=False)
     pyboy.set_emulation_speed(0)
+    failure = None
     try:
         _boot_to_cartridge(pyboy)
         pyboy.tick(10, True, False)
@@ -83,8 +132,30 @@ def test_scribbltests_winpos(scribbltests_dir):
         pyboy.tick(1, False, False)
         assert pyboy.memory[0xFF4B] == 0x08
         assert pyboy.memory[0xFF4A] == 0x01
+    except AssertionError as error:
+        failure = error
     finally:
         pyboy.stop(save=False)
+    case = "winpos/winpos.gb [DMG]"
+    result = "passed" if failure is None else "failed"
+    json_path = Path(SCRIBBLTESTS_RESULTS)
+    if OVERWRITE_RESULTS:
+        if json_path.exists():
+            with open(json_path, "r") as f:
+                results = json.load(f)
+        else:
+            results = {}
+        results[case] = result
+        with open(json_path, "w") as f:
+            json.dump(results, f, indent=2)
+    else:
+        assert json_path.exists(), f"Test results don't exist: {json_path}"
+        with open(json_path, "r") as f:
+            results = json.load(f)
+        assert case in results, f"No stored result for {case}"
+        assert result == results[case], f"Result changed for {case}: {results[case]} -> {result}"
+    if failure is not None:
+        pytest.xfail(failure)
 
 
 def test_scribbltests_fairylake_smoke(scribbltests_dir):
@@ -92,10 +163,33 @@ def test_scribbltests_fairylake_smoke(scribbltests_dir):
     assert rom.is_file(), f"Fairylake ROM not found: {rom}"
     pyboy = PyBoy(str(rom), window="null", cgb=False, sound_emulated=False)
     pyboy.set_emulation_speed(0)
+    failure = None
     try:
         _boot_to_cartridge(pyboy)
         pyboy.tick(60, True, False)
         extrema = pyboy.screen.image.convert("RGB").getextrema()
         assert any(minimum != maximum for minimum, maximum in extrema), "Fairylake rendered a uniform frame"
+    except AssertionError as error:
+        failure = error
     finally:
         pyboy.stop(save=False)
+    case = "fairylake/fairylake.gb [DMG]"
+    result = "passed" if failure is None else "failed"
+    json_path = Path(SCRIBBLTESTS_RESULTS)
+    if OVERWRITE_RESULTS:
+        if json_path.exists():
+            with open(json_path, "r") as f:
+                results = json.load(f)
+        else:
+            results = {}
+        results[case] = result
+        with open(json_path, "w") as f:
+            json.dump(results, f, indent=2)
+    else:
+        assert json_path.exists(), f"Test results don't exist: {json_path}"
+        with open(json_path, "r") as f:
+            results = json.load(f)
+        assert case in results, f"No stored result for {case}"
+        assert result == results[case], f"Result changed for {case}: {results[case]} -> {result}"
+    if failure is not None:
+        pytest.xfail(failure)
