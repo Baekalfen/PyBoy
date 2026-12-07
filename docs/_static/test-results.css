@@ -1,0 +1,11 @@
+code.test-case-name {
+    display: block;
+    width: max-content;
+    max-width: min(32rem, 50vw);
+    overflow-x: auto;
+    white-space: nowrap;
+}
+
+table.docutils img.pixelated {
+    max-width: none;
+}

@@ -3,6 +3,7 @@
 import json
 import re
 import shutil
+from html import escape
 from xml.etree import ElementTree
 from pathlib import Path
 from urllib.parse import quote
@@ -12,12 +13,29 @@ DOCS_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = DOCS_DIR.parent
 RESULTS_DIR = PROJECT_ROOT / "tests" / "test_results"
 OUTPUT = DOCS_DIR / "wiki" / "test-results.md"
-IMAGE_OUTPUT = DOCS_DIR / "wiki" / "assets" / "test-results"
+IMAGE_OUTPUT = DOCS_DIR / "_static" / "test-results"
 JUNIT_XML = RESULTS_DIR / "pytest.xml"
 EXCLUDED_IMAGE_SUITES = {"Boot ROM modes", "Pokemon Blue", "Sound swoosh", "which", "whichboot", "rtc3test"}
 GITHUB_RESULTS_BASE = "https://github.com/Baekalfen/PyBoy/blob/master/"
 GITHUB_RESULTS_TREE_BASE = "https://github.com/Baekalfen/PyBoy/tree/master/"
 RESULT_COLORS = {"Passed": "#1a7f37", "Failed": "#cf222e"}
+SINGLE_MODE_SUITES = {
+    "SameSuite": "DMG",
+    "Mooneye": "DMG",
+    "RTC3Test": "DMG",
+    "GBMicrotest": "DMG",
+    "Scribbltests": "DMG",
+    "GB Tests": "DMG",
+    "TurtleTest": "DMG",
+    "BullyGB": "CGB",
+    "CGB Acid Hell": "CGB",
+    "CasualPokePlayer": "DMG",
+    "GB Printer": "CGB",
+    "MBC30": "CGB",
+    "Magen": "CGB",
+    "Strikethrough": "DMG",
+    "Mooneye image results": "DMG",
+}
 SUITE_TEST_FILES = {
     "Blargg": ("tests/test_blargg.py",),
     "SameSuite": ("tests/test_samesuite.py",),
@@ -37,6 +55,12 @@ SUITE_TEST_FILES = {
     "Daid": ("tests/test_daid.py",),
     "GB Printer": ("tests/test_printer.py",),
     "Mealybug": ("tests/test_mealybug.py",),
+    "AGE": ("tests/test_age.py",),
+    "Gambatte": ("tests/test_gambatte.py",),
+    "GBMicrotest": ("tests/test_gbmicrotest.py",),
+    "MBC3 Bank Tester": ("tests/test_mbc3_tester.py",),
+    "little-things-gb": ("tests/test_little_things.py",),
+    "Scribbltests": ("tests/test_scribbltests.py",),
 }
 
 
@@ -55,12 +79,14 @@ def github_file_url(relative):
 
 
 def github_links_line(suite):
-    line = f"[Results on GitHub]({suite['url']})"
+    links = []
+    if suite.get("url"):
+        links.append(f"[Results on GitHub]({suite['url']})")
     test_files = SUITE_TEST_FILES.get(suite["name"], ())
     if test_files:
         pytest_links = ", ".join(f"[{Path(f).name}]({github_file_url(f)})" for f in test_files)
-        line += f" · Pytest: {pytest_links}"
-    return line
+        links.append(f"Pytest: {pytest_links}")
+    return " · ".join(links)
 
 
 def load_junit_statuses(path):
@@ -107,6 +133,16 @@ def junit_status_prefix(statuses, classname, prefix):
     return matches[0] if len(matches) == 1 else "Not run"
 
 
+def junit_test_cases(statuses, classname, test_names):
+    test_names = tuple(test_names)
+    return [
+        (name.removeprefix("test_"), classname, name)
+        for case_class, name in sorted(statuses)
+        if case_class == classname
+        and any(name == test_name or name.startswith(f"{test_name}[") for test_name in test_names)
+    ]
+
+
 def load_json_suite(name, path, statuses, test_name_for, image_for=None):
     data = json.loads(path.read_text())
     results = []
@@ -122,6 +158,11 @@ def load_json_suite(name, path, statuses, test_name_for, image_for=None):
                 image = target.name
         results.append((key, image, status))
     return {"name": name, "results": results, "url": github_result_url(path)}
+
+
+def load_junit_suite(name, cases, statuses, note=None):
+    results = [(label, None, junit_status(statuses, classname, test_name)) for label, classname, test_name in cases]
+    return {"name": name, "results": results, "url": None, "note": note}
 
 
 def blargg_test_status(statuses, case):
@@ -295,11 +336,13 @@ def load_mealybug_suite(statuses, skips):
         status = junit_status(statuses, "tests.test_mealybug", name)
         image = None
         source = RESULTS_DIR / "mealybug" / f"{rom}.{mode.lower()}.png"
-        if source.exists():
-            target = IMAGE_OUTPUT / safe_image_name(source)
+        target = IMAGE_OUTPUT / safe_image_name(source)
+        if status in {"Passed", "Failed"} and source.exists():
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, target)
             image = target.name
+        else:
+            target.unlink(missing_ok=True)
         results.append((label, image, status))
         reason = skips.get(("tests.test_mealybug", name))
         if reason:
@@ -319,87 +362,129 @@ def render_result(text, status):
     return f'<span style="color: {color}; font-weight: bold">{text}</span>'
 
 
-def render_json_suite(suite):
-    if any(image for _, image, _ in suite["results"]):
-        return render_image_suite(suite)
+def render_case_name(case):
+    return f'<code class="test-case-name">{escape(case)}</code>'
+
+
+def result_case_mode(suite_name, case):
+    mode_matches = list(re.finditer(r"\[(DMG|CGB)\]", case))
+    if mode_matches:
+        match = mode_matches[-1]
+        base = case[: match.start()] + case[match.end() :]
+        if suite_name != "AGE":
+            base = re.sub(r"\s*\([^)]*\)", "", base)
+        else:
+            # AGE reference images distinguish tests that share a ROM and mode.
+            base = re.sub(r"\s{2,}", " ", base)
+        base = re.sub(r"\s+\]", "]", base).strip()
+        if base.endswith("]") and "[" in base:
+            function, parameters = base.split("[", 1)
+            base = parameters[:-1] or function
+        return base, match.group(1)
+
+    match = re.search(r"\.(DMG|CGB)\.png$", case, re.IGNORECASE)
+    if match:
+        return case[: match.start()] + ".png", match.group(1).upper()
+
+    for mode in ("DMG", "CGB"):
+        prefix = mode.lower() + "_"
+        if case.startswith(prefix):
+            return case[len(prefix) :], mode
+
+    match = re.search(r"-(DMG|CGB)$", case)
+    if match:
+        return case[: match.start()], match.group(1)
+
+    if suite_name == "Blargg":
+        mode = "CGB" if "cgb" in case or "interrupt_time/interrupt_time.gb" in case else "DMG"
+        return case, mode
+
+    return case, SINGLE_MODE_SUITES.get(suite_name)
+
+
+def result_rows(suite):
+    rows = {}
+    for case, image, status in suite["results"]:
+        base, mode = result_case_mode(suite["name"], case)
+        row = rows.setdefault(base, {"DMG": [], "CGB": [], None: []})
+        row[mode].append((case, image, status))
+    return rows
+
+
+def render_result_cell(results, mode, skip_reasons):
+    rendered = []
+    for case, image, status in results:
+        details = []
+        if len(results) > 1:
+            details.append(f"<small>{render_case_name(case)}</small>")
+        details.append(render_result(status, status))
+        reason = skip_reasons.get(case)
+        if reason and not reason.startswith(("No expected image", "No valid reference")):
+            details.append(f"<small>{escape(reason)}</small>")
+        if image is not None:
+            details.append(
+                f'<br><img src="../_static/test-results/{escape(image, quote=True)}" '
+                f'alt="Recorded {mode} result for {escape(case, quote=True)}" width="320" class="pixelated">'
+            )
+        rendered.append(" ".join(details))
+    return "<br>".join(rendered) if rendered else "—"
+
+
+def render_mode_suite(suite, note=None):
     lines = [
         f'<details id="{suite_anchor(suite["name"])}">',
         f"<summary>{suite['name']} cases</summary>",
         "",
-        github_links_line(suite),
-        "",
-        "| Case | Result |",
-        "| --- | --- |",
     ]
-    lines.extend(f"| `{case}` | {render_result(status, status)} |" for case, _, status in suite["results"])
-    lines.extend(("</details>", ""))
+    links = github_links_line(suite)
+    if links:
+        lines.extend((links, ""))
+    if note:
+        lines.extend((note, ""))
+    if suite.get("note"):
+        lines.extend((suite["note"], ""))
+    lines.extend(
+        (
+            '<div class="table-wrapper colwidths-auto docutils container">',
+            '<table class="docutils align-default">',
+            '<thead><tr class="row-odd"><th class="head"><p>Case</p></th>'
+            '<th class="head"><p>DMG</p></th><th class="head"><p>CGB</p></th></tr></thead>',
+            "<tbody>",
+        )
+    )
+    for row_index, (case, modes) in enumerate(sorted(result_rows(suite).items())):
+        row_class = "row-odd" if row_index % 2 == 0 else "row-even"
+        if modes[None]:
+            cell = render_result_cell(modes[None], "unspecified-mode", suite.get("skip_reasons", {}))
+            lines.append(
+                f'<tr class="{row_class}"><td><p>{render_case_name(case)}</p></td>'
+                f'<td colspan="2"><p>Mode unspecified: {cell}</p></td></tr>'
+            )
+            continue
+        dmg = render_result_cell(modes["DMG"], "DMG", suite.get("skip_reasons", {}))
+        cgb = render_result_cell(modes["CGB"], "CGB", suite.get("skip_reasons", {}))
+        lines.append(
+            f'<tr class="{row_class}"><td><p>{render_case_name(case)}</p></td>'
+            f"<td><p>{dmg}</p></td><td><p>{cgb}</p></td></tr>"
+        )
+    lines.extend(("</tbody>", "</table>", "</div>", "</details>", ""))
     return lines
+
+
+def render_json_suite(suite):
+    return render_mode_suite(suite)
 
 
 def render_image_suite(suite):
-    lines = [
-        f'<details id="{suite_anchor(suite["name"])}">',
-        f"<summary>{suite['name']}</summary>",
-        "",
-        github_links_line(suite),
-        "",
-    ]
-    for case, target, status in suite["results"]:
-        lines.extend(
-            (
-                # Headings are avoided here: they would raise the MyST
-                # non-consecutive header level warning inside the details block
-                f"**`{case}`**",
-                "",
-                f"**Result:** {render_result(status, status)}",
-                "",
-                f"```{{image}} assets/test-results/{target}",
-                f":alt: Recorded result for {case}",
-                ":width: 320px",
-                ":class: pixelated",
-                "```",
-                "",
-            )
-        )
-    lines.extend(("</details>", ""))
-    return lines
+    return render_mode_suite(suite)
 
 
 def render_mealybug_suite(suite):
-    lines = [
-        f'<details id="{suite_anchor(suite["name"])}">',
-        f"<summary>{suite['name']}</summary>",
-        "",
-        github_links_line(suite),
-        "",
-        "Each subtest names its ROM and the hardware mode it runs in. A recorded",
-        "image exists for the subtests that render; the skipped ones state their",
-        "reason instead.",
-        "",
-    ]
-    for case, image, status in suite["results"]:
-        rom, _, mode = case.rpartition(" [")
-        mode = mode[:-1] if mode.endswith("]") else mode
-        lines.extend((f"**`{rom}`** [{mode}]", "", f"**Result:** {render_result(status, status)}", ""))
-        if image is not None:
-            lines.extend(
-                (
-                    f"```{{image}} assets/test-results/{image}",
-                    f":alt: Recorded result for {case}",
-                    ":width: 320px",
-                    ":class: pixelated",
-                    "```",
-                    "",
-                )
-            )
-        else:
-            reason = suite["skip_reasons"].get(case)
-            if reason:
-                lines.extend((f"Skipped: {reason}", ""))
-            else:
-                lines.extend(("No recorded image", ""))
-    lines.extend(("</details>", ""))
-    return lines
+    note = (
+        "Each row groups the DMG and CGB outcomes for a ROM. "
+        "Recorded images and skip reasons appear in the matching mode cell."
+    )
+    return render_mode_suite(suite, note)
 
 
 def main():
@@ -424,7 +509,45 @@ def main():
             image_for=lambda case: RESULTS_DIR / "which" / f"{case}.png",
         ),
     ]
+    junit_suites = [
+        load_junit_suite("AGE", junit_test_cases(statuses, "tests.test_age", ("test_age_test_rom",)), statuses),
+        load_junit_suite(
+            "Gambatte", junit_test_cases(statuses, "tests.test_gambatte", ("test_gambatte_test_rom",)), statuses
+        ),
+        load_junit_suite(
+            "GBMicrotest", junit_test_cases(statuses, "tests.test_gbmicrotest", ("test_gbmicrotest",)), statuses
+        ),
+        load_junit_suite(
+            "little-things-gb",
+            junit_test_cases(statuses, "tests.test_little_things", ("test_firstwhite", "test_tellinglys")),
+            statuses,
+        ),
+        load_junit_suite(
+            "MBC3 Bank Tester",
+            junit_test_cases(statuses, "tests.test_mbc3_tester", ("test_mbc3_bank_tester",)),
+            statuses,
+            note=(
+                "The staged `mbctest.gb` is 4 KiB short of its header-declared 4 MiB size, "
+                "so the test is expected to fail until the ROM is corrected."
+            ),
+        ),
+        load_junit_suite(
+            "Scribbltests",
+            junit_test_cases(
+                statuses,
+                "tests.test_scribbltests",
+                (
+                    "test_scribbltests_reference_rom",
+                    "test_scribbltests_statcount",
+                    "test_scribbltests_winpos",
+                    "test_scribbltests_fairylake_smoke",
+                ),
+            ),
+            statuses,
+        ),
+    ]
     image_suites = load_image_suites(statuses)
+    json_suites.extend(junit_suites)
     suites = json_suites + image_suites
     # Show Mealybug as the fourth suite, right after Mooneye, instead of its
     # alphabetical position among the image suites. It is built from the JUnit
@@ -463,7 +586,8 @@ def main():
             "",
             "Statuses come directly from the latest pytest JUnit XML. "
             "Expected failures are shown as failed, while skipped and missing "
-            "cases remain distinguishable.",
+            "cases remain distinguishable. Case tables show DMG and CGB outcomes "
+            "in separate columns; a dash means that mode was not tested.",
             "",
             "<script>",
             'document.addEventListener("DOMContentLoaded", function () {',
