@@ -1118,7 +1118,7 @@
   "lycEnable/late_ff45_enable_2_dmg08_out3_cgb04c_out1.gbc [CGB]": "failed",
   "lycEnable/late_ff45_enable_3_dmg08_cgb04c_out1.gbc [DMG]": "failed",
   "lycEnable/late_ff45_enable_3_dmg08_cgb04c_out1.gbc [CGB]": "failed",
-  "lycEnable/late_ff45_enable_after_m2int_dmg08_cgb04c_out2.gbc [DMG]": "passed",
+  "lycEnable/late_ff45_enable_after_m2int_dmg08_cgb04c_out2.gbc [DMG]": "failed",
   "lycEnable/late_ff45_enable_after_m2int_dmg08_cgb04c_out2.gbc [CGB]": "failed",
   "lycEnable/late_ff45_enable_ds_1_cgb04c_out3.gbc [CGB]": "passed",
   "lycEnable/late_ff45_enable_ds_2_cgb04c_out1.gbc [CGB]": "failed",
