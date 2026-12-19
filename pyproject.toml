@@ -1,6 +1,6 @@
 [project]
 name = "pyboy"
-version = "2.9.0"
+version = "2.9.1"
 authors = [
     {name = "Mads Ynddal", email = "mads@ynddal.dk"}
 ]
