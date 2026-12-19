@@ -1,5 +1,5 @@
 <p align="center">
-<img src="https://raw.githubusercontent.com/Baekalfen/PyBoy/master/extras/README/pyboy10.svg" width="800">
+<img src="https://raw.githubusercontent.com/Baekalfen/PyBoy/master/extras/README/pyboy.svg" width="800">
 </p>
 
 <p align="center"><strong>If you have any questions, or just want to chat, <a href="https://discord.gg/wUbag3KNqQ">join us on Discord</a>.</strong></p>
@@ -56,6 +56,21 @@ Generate GIF with the layout and captions
     </tr>
   </tbody>
 </table>
+
+Shameless Self-sponsorship
+==========================
+<p align="center">
+<a href="https://remotebanana.dk"><img alt="" src="extras/README/remotebanana-banner.gif" width="800" alt="Remote Banana — your Mac on your iPad, at hardware speed"></a>
+</p>
+
+Shamelessly sponsoring myself with [Remote Banana](https://remotebanana.dk) —
+the iPad app that puts your Mac, PC, and SSH on your iPad, so you can use your
+computer from the couch: Apple's built-in High Performance Screen Sharing,
+VNC, RDP and SSH, with hardware-decoded video at 60 fps.
+
+Remote Banana is US$6.99 / €7.99, no subscription — less than a bundle of bananas.
+
+Rest assured: PyBoy is and will always be free and open source.
 
 Getting Started
 ===============
