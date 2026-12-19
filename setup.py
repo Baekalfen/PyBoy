@@ -18,7 +18,7 @@ def versioned_long_description():
     # changes on PyPI. Rewrite them to the tag of the version being released.
     with open("pyproject.toml") as f:
         version = re.search(r'^version = "(.+)"', f.read(), re.MULTILINE).group(1)
-    with open("README.md") as f:
+    with open("README.md", encoding="utf-8") as f:
         return f.read().replace(
             "https://raw.githubusercontent.com/Baekalfen/PyBoy/master/",
             f"https://raw.githubusercontent.com/Baekalfen/PyBoy/v{version}/",
