@@ -68,7 +68,7 @@ the iPad app that puts your Mac, PC, and SSH on your iPad, so you can use your
 computer from the couch: Apple's built-in High Performance Screen Sharing,
 VNC, RDP and SSH, with hardware-decoded video at 60 fps.
 
-Remote Banana is US$6.99 / €7.99, no subscription — less than a bundle of bananas.
+Remote Banana is US$6.99 / €7.99, no subscription — less than a bundle of bananas 🍌
 
 Rest assured: PyBoy is and will always be free and open source.
 
